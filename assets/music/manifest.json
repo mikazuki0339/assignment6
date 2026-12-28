@@ -1,0 +1,4 @@
+{
+  "bgm": null,
+  "note": "将 bgm.mp3 放入 assets/music/ 并将 bgm 设为 \"bgm.mp3\" 即可启用自定义背景音乐；为 null 时使用 Web Audio 柔和占位音。"
+}

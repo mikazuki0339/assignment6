@@ -1,0 +1,219 @@
+[
+  {
+    "id": "sheep_01",
+    "file": "04c3df14e9d7ba96aeb3d0dff7cdd7a9.png",
+    "label": "招财羊（红围巾+元宝金币）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_01.png"
+  },
+  {
+    "id": "sheep_02",
+    "file": "1e40eeeb6a237cdcb0b465db32ec14d5.png",
+    "label": "举宝羊（举元宝+彩纸）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_02.png"
+  },
+  {
+    "id": "sheep_03",
+    "file": "3ba48f5c69321a6f03b182e50f2e8b72.png",
+    "label": "拜年羊（红唐装）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_03.png"
+  },
+  {
+    "id": "sheep_04",
+    "file": "7b862bf964cfeee79f0dc0456c9ec261.png",
+    "label": "财神羊（财神帽+元宝）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_04.png"
+  },
+  {
+    "id": "sheep_05",
+    "file": "5e0e885f0b7ab6b5fe54d37eff868f23.png",
+    "label": "福包羊（抱福红包）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_05.png"
+  },
+  {
+    "id": "sheep_06",
+    "file": "b2e72366f0763998ea79bebf5000d9a1.png",
+    "label": "饺子羊（吃饺子/橘子）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_06.png"
+  },
+  {
+    "id": "sheep_07",
+    "file": "f579a0943448ff8f2518a441c0de566a.png",
+    "label": "鞭炮羊（红鞭炮火花）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_07.png"
+  },
+  {
+    "id": "sheep_08",
+    "file": "9034a4b3e5e768399e0767f582fb3ac9.png",
+    "label": "灯笼羊（提红灯笼）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_08.png"
+  },
+  {
+    "id": "sheep_09",
+    "file": "593849233cc501a6b061b14303507db9.png",
+    "label": "欢呼羊（跳跃彩纸元宝）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_09.png"
+  },
+  {
+    "id": "sheep_10",
+    "file": "33ba572cf4e755900ced975f6101578c.png",
+    "label": "窗花羊（抱红窗花）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_10.png"
+  },
+  {
+    "id": "sheep_11",
+    "file": "9ab69ff7c3a91e215a51c0c7969566be.png",
+    "label": "元宝羊（四元宝星光眼）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_11.png"
+  },
+  {
+    "id": "sheep_12",
+    "file": "b9afb3854069dc229cbf6b7e9ea98e51.png",
+    "label": "帽子羊（财神帽）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_12.png"
+  },
+  {
+    "id": "sheep_13",
+    "file": "e2fc01a5f6bd09269f1ad3ffd8c48d47.png",
+    "label": "橘子羊（灯笼与橘子）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_13.png"
+  },
+  {
+    "id": "sheep_14",
+    "file": "f7c46778846236065d9c52363a2ffc5d.png",
+    "label": "金币羊（红围巾金币）",
+    "category": "sheep",
+    "src": "assets/stickers/sheep_14.png"
+  },
+  {
+    "id": "items_01",
+    "file": "519459d8ab43f9c3bfa074ff615ca9af.png",
+    "label": "金元宝",
+    "category": "items",
+    "src": "assets/stickers/items_01.png"
+  },
+  {
+    "id": "items_02",
+    "file": "8d2e44743b2505af952ff59512a4cf17.png",
+    "label": "粉爱心",
+    "category": "items",
+    "src": "assets/stickers/items_02.png"
+  },
+  {
+    "id": "items_03",
+    "file": "41d5da2ecb1be5005753b46fdc1cbf1e.png",
+    "label": "红火锅",
+    "category": "items",
+    "src": "assets/stickers/items_03.png"
+  },
+  {
+    "id": "items_04",
+    "file": "ff0fb5dfea01a6ff0f5a607629e547e9.png",
+    "label": "福字红包",
+    "category": "items",
+    "src": "assets/stickers/items_04.png"
+  },
+  {
+    "id": "items_05",
+    "file": "1504fe67aa640a458faec1427aedcf19.png",
+    "label": "红灯笼",
+    "category": "items",
+    "src": "assets/stickers/items_05.png"
+  },
+  {
+    "id": "items_06",
+    "file": "031e2dde04fdecb2a1441e394e6bfd33.png",
+    "label": "雪花",
+    "category": "items",
+    "src": "assets/stickers/items_06.png"
+  },
+  {
+    "id": "items_07",
+    "file": "d297edc12ba996b1f1875db52a53958b.png",
+    "label": "雪人",
+    "category": "items",
+    "src": "assets/stickers/items_07.png"
+  },
+  {
+    "id": "items_08",
+    "file": "dc2e753c61667097a1d29ceb82baca77.png",
+    "label": "冒热气饺子",
+    "category": "items",
+    "src": "assets/stickers/items_08.png"
+  },
+  {
+    "id": "items_09",
+    "file": "e46a1b4605ece8d6c30925bc6a8c9a0b.png",
+    "label": "橘子",
+    "category": "items",
+    "src": "assets/stickers/items_09.png"
+  },
+  {
+    "id": "items_10",
+    "file": "6467709ed1e664f5f8809519b12dc81b.png",
+    "label": "鞭炮串",
+    "category": "items",
+    "src": "assets/stickers/items_10.png"
+  },
+  {
+    "id": "items_11",
+    "file": "00d32a3a8d806561d1e3f080670111a0.png",
+    "label": "红包",
+    "category": "items",
+    "src": "assets/stickers/items_11.png"
+  },
+  {
+    "id": "items_12",
+    "file": "4fece7522b59e896ff2110db6070fd5c.png",
+    "label": "红蜡烛",
+    "category": "items",
+    "src": "assets/stickers/items_12.png"
+  },
+  {
+    "id": "items_13",
+    "file": "9d784dd38c074db42f6dc4c1c526ae2c.png",
+    "label": "舞狮头",
+    "category": "items",
+    "src": "assets/stickers/items_13.png"
+  },
+  {
+    "id": "items_14",
+    "file": "4445893631649671644fddcb971043f7.png",
+    "label": "银杏叶",
+    "category": "items",
+    "src": "assets/stickers/items_14.png"
+  },
+  {
+    "id": "items_15",
+    "file": "cfa5f34e49868af0aa73479de529bfa4.png",
+    "label": "蝴蝶结",
+    "category": "items",
+    "src": "assets/stickers/items_15.png"
+  },
+  {
+    "id": "items_16",
+    "file": "e6c71db611afcd02852856dd1a745f3b.png",
+    "label": "星星",
+    "category": "items",
+    "src": "assets/stickers/items_16.png"
+  },
+  {
+    "id": "items_17",
+    "file": "f1dcc88db3c42c880fb8ff9fd89e9f37.png",
+    "label": "梅花",
+    "category": "items",
+    "src": "assets/stickers/items_17.png"
+  }
+]
