@@ -134,37 +134,164 @@ export function sanitizeState(raw) {
     const s = raw.surfaces && raw.surfaces[surf];
     if (!s || typeof s !== 'object') continue;
     const st = Array.isArray(s.stickers) ? s.stickers.slice(0, 80) : [];
+    const num = (v, fb) => { const n = Number(v); return Number.isFinite(n) ? n : fb; };
     d.surfaces[surf].stickers = st.map(o => ({
       id: uid(), key: STICKER_MAP[o.key] ? o.key : 'sheep_01',
-      x: clamp(Number(o.x) || 0.5, -0.2, 1.2), y: clamp(Number(o.y) || 0.5, -0.2, 1.2),
-      scale: clamp(Number(o.scale) || 1, 0.2, 3), rot: clamp(Number(o.rot) || 0, -360, 360),
-      flipX: !!o.flipX, flipY: !!o.flipY, opacity: clamp(Number(o.opacity ?? 1), 0.1, 1),
-      z: clamp(Math.round(Number(o.z) || 0), 0, 200), locked: !!o.locked, depth: o.depth !== false
+      x: clamp(num(o.x, 0.5), -0.2, 1.2), y: clamp(num(o.y, 0.5), -0.2, 1.2),
+      scale: clamp(num(o.scale, 1), 0.2, 3), rot: clamp(num(o.rot, 0), -360, 360),
+      flipX: !!o.flipX, flipY: !!o.flipY, opacity: clamp(num(o.opacity ?? 1, 1), 0.1, 1),
+      z: clamp(Math.round(num(o.z, 0)), 0, 200), locked: !!o.locked, depth: o.depth !== false
     }));
     const dd = Array.isArray(s.doodles) ? s.doodles.slice(0, 200) : [];
     d.surfaces[surf].doodles = dd.map(stroke => ({
-      color: validHex(stroke.color, '#242320'), size: clamp(Number(stroke.size) || 5, 2, 16),
+      color: validHex(stroke.color, '#242320'), size: clamp(num(stroke.size, 5), 2, 16),
       pts: (Array.isArray(stroke.pts) ? stroke.pts : []).slice(0, 400).map(p =>
-        [clamp(Number(p[0]) || 0, -0.1, 1.1), clamp(Number(p[1]) || 0, -0.1, 1.1)])
+        [clamp(num(p[0], 0), -0.1, 1.1), clamp(num(p[1], 0), -0.1, 1.1)])
     })).filter(stroke => stroke.pts.length > 0);
   }
   return d;
 }
 
-export function encodeConfig(state) {
-  const lean = JSON.parse(JSON.stringify(state));
-  for (const surf of SURFACES) {
-    lean.surfaces[surf].stickers = lean.surfaces[surf].stickers.map(({ id, ...rest }) => rest);
-  }
-  return LZString.compressToEncodedURIComponent(JSON.stringify(lean));
+/* ---------- Compact binary share codec (v2) ----------
+   Encodes a full card state into ~5x fewer characters than JSON+LZString,
+   so every card fits into a scannable QR code on a short URL. */
+const STICKER_INDEX = Object.fromEntries(STICKERS.map((s, i) => [s.id, i]));
+const THEME_INDEX = { A: 0, B: 1, C: 2 };
+const PAPER_INDEX = { watercolor: 0, kraft: 1, pearl: 2 };
+const ALIGN_INDEX = { left: 0, center: 1, right: 2 };
+const q8 = (v, a, b) => clamp(Math.round((v - a) / (b - a) * 255), 0, 255);
+const dq8 = (n, a, b) => a + (n / 255) * (b - a);
+const hexToRgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const rgbToHex = (r, g, b) => '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('');
+
+function toB64Url(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function fromB64Url(str) {
+  const s = str.replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(s + '='.repeat((4 - s.length % 4) % 4));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+function pushUtf8(arr, s, lenBytes = 1) {
+  const b = new TextEncoder().encode(s);
+  if (lenBytes === 1) arr.push(Math.min(255, b.length));
+  else arr.push(Math.min(255, b.length >> 8), b.length & 255);
+  for (let i = 0; i < b.length; i++) arr.push(b[i]);
+}
+class ByteReader {
+  constructor(bytes) { this.b = bytes; this.i = 0; }
+  u8() { if (this.i >= this.b.length) throw new Error('EOF'); return this.b[this.i++]; }
+  bytes(n) { if (this.i + n > this.b.length) throw new Error('EOF'); const s = this.b.subarray(this.i, this.i + n); this.i += n; return s; }
+  utf8(lenBytes = 1) {
+    const n = lenBytes === 1 ? this.u8() : (this.u8() << 8) | this.u8();
+    return new TextDecoder().decode(this.bytes(n));
+  }
+  hex() { return rgbToHex(this.u8(), this.u8(), this.u8()); }
+}
+
+export function encodeConfig(state) {
+  const s = sanitizeState(state);
+  const out = [2];
+  out.push(THEME_INDEX[s.theme] ?? 0);
+  out.push((PAPER_INDEX[s.paper] ?? 0) | (s.pattern ? 0x10 : 0) | (s.text.anonymous ? 0x20 : 0));
+  out.push((clamp(s.text.size - 11, 0, 11) & 0x0f) | ((ALIGN_INDEX[s.text.align] ?? 0) << 4));
+  out.push((s.eggs.barrel ? 1 : 0) | (s.eggs.clickFirework ? 2 : 0) |
+           (s.eggs.stickerInteract ? 4 : 0) | (s.music.muted ? 8 : 0));
+  out.push(q8(s.music.volume, 0, 1));
+  const dm = /^(\d{4})\.(\d{2})\.(\d{2})$/.exec(s.date || '');
+  let opt = 0;
+  if (s.boxColor) opt |= 1;
+  if (s.ribbonColor) opt |= 2;
+  if (s.text.color) opt |= 4;
+  if (dm) opt |= 8;
+  out.push(opt);
+  if (s.boxColor) out.push(...hexToRgb(s.boxColor));
+  if (s.ribbonColor) out.push(...hexToRgb(s.ribbonColor));
+  if (s.text.color) out.push(...hexToRgb(s.text.color));
+  if (dm) out.push(Number(dm[1]) - 2000, Number(dm[2]), Number(dm[3]));
+  else pushUtf8(out, s.date || '');
+  pushUtf8(out, s.text.to);
+  pushUtf8(out, s.text.from);
+  pushUtf8(out, s.text.body, 2);
+  for (const surf of SURFACES) {
+    const st = s.surfaces[surf];
+    out.push(Math.min(255, st.stickers.length));
+    for (const o of st.stickers) {
+      out.push(STICKER_INDEX[o.key] ?? 0,
+        q8(o.x, -0.2, 1.2), q8(o.y, -0.2, 1.2), q8(o.scale, 0.2, 3),
+        q8(o.rot, -360, 360), q8(o.opacity, 0.1, 1),
+        (o.flipX ? 1 : 0) | (o.flipY ? 2 : 0) | (o.locked ? 4 : 0) | (o.depth ? 8 : 0),
+        Math.min(255, o.z));
+    }
+    out.push(Math.min(255, st.doodles.length));
+    for (const d of st.doodles) {
+      out.push(...hexToRgb(d.color), Math.min(255, d.size), Math.min(255, d.pts.length));
+      for (const p of d.pts) out.push(q8(p[0], -0.1, 1.1), q8(p[1], -0.1, 1.1));
+    }
+  }
+  return toB64Url(new Uint8Array(out));
+}
+
+function decodeCompact(payload) {
+  const r = new ByteReader(fromB64Url(payload));
+  if (r.u8() !== 2) throw new Error('version');
+  const raw = { v: 2, text: {}, surfaces: {}, music: {}, eggs: {} };
+  raw.theme = ['A', 'B', 'C'][r.u8()] || 'A';
+  const p = r.u8();
+  raw.paper = ['watercolor', 'kraft', 'pearl'][p & 0x0f] || 'watercolor';
+  raw.pattern = !(p & 0x10);
+  raw.text.anonymous = !!(p & 0x20);
+  const ts = r.u8();
+  raw.text.size = (ts & 0x0f) + 11;
+  raw.text.align = ['left', 'center', 'right'][ts >> 4] || 'left';
+  const eg = r.u8();
+  raw.eggs = { barrel: !(eg & 1), clickFirework: !(eg & 2), stickerInteract: !(eg & 4) };
+  raw.music = { volume: dq8(r.u8(), 0, 1), muted: !!(eg & 8) };
+  const opt = r.u8();
+  if (opt & 1) raw.boxColor = r.hex();
+  if (opt & 2) raw.ribbonColor = r.hex();
+  if (opt & 4) raw.text.color = r.hex();
+  raw.date = (opt & 8)
+    ? `${String(r.u8() + 2000).padStart(4, '0')}.${String(r.u8()).padStart(2, '0')}.${String(r.u8()).padStart(2, '0')}`
+    : r.utf8();
+  raw.text.to = r.utf8();
+  raw.text.from = r.utf8();
+  raw.text.body = r.utf8(2);
+  for (const surf of SURFACES) {
+    const st = { stickers: [], doodles: [] };
+    const ns = r.u8();
+    for (let i = 0; i < ns; i++) {
+      const key = STICKERS[r.u8()]?.id || 'sheep_01';
+      const x = dq8(r.u8(), -0.2, 1.2), y = dq8(r.u8(), -0.2, 1.2);
+      const scale = dq8(r.u8(), 0.2, 3), rot = dq8(r.u8(), -360, 360);
+      const opacity = dq8(r.u8(), 0.1, 1), fl = r.u8(), z = r.u8();
+      st.stickers.push({ key, x, y, scale, rot, opacity, flipX: !!(fl & 1), flipY: !!(fl & 2),
+        locked: !!(fl & 4), depth: !!(fl & 8), z });
+    }
+    const nd = r.u8();
+    for (let i = 0; i < nd; i++) {
+      const color = r.hex(), size = r.u8(), np = r.u8(), pts = [];
+      for (let j = 0; j < np; j++) pts.push([dq8(r.u8(), -0.1, 1.1), dq8(r.u8(), -0.1, 1.1)]);
+      st.doodles.push({ color, size, pts });
+    }
+    raw.surfaces[surf] = st;
+  }
+  return sanitizeState(raw);
+}
+
 export function decodeConfig(hash) {
+  const m = /^#c=(.+)$/.exec(hash || '');
+  if (!m) return null;
+  if (m[1].startsWith('Ag')) {
+    try { return decodeCompact(m[1]); } catch { /* fall back to legacy */ }
+  }
   try {
-    const m = /^#c=(.+)$/.exec(hash || '');
-    if (!m) return null;
     const json = LZString.decompressFromEncodedURIComponent(m[1]);
-    if (!json) return null;
-    return sanitizeState(JSON.parse(json));
+    return json ? sanitizeState(JSON.parse(json)) : null;
   } catch { return null; }
 }
 

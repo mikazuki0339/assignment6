@@ -150,6 +150,10 @@ textarea.inp{min-height:110px;resize:vertical;line-height:1.7;}
 .swatch.active{box-shadow:0 0 0 2px var(--black);}
 .link-box{display:flex;gap:8px;align-items:center;margin-top:10px;}
 .link-box input{flex:1;min-width:0;font-size:11px;color:var(--muted);background:var(--soft);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;}
+.link-box #miniQR{width:56px;height:56px;flex:none;border:1px solid var(--line);border-radius:8px;cursor:pointer;image-rendering:pixelated;background:#fff;}
+.qr-tip{font-size:11px;color:var(--muted);margin:10px 0 0;line-height:1.6;}
+.qr-actions{display:flex;gap:8px;justify-content:center;margin-top:8px;flex-wrap:wrap;}
+.token-input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:0 12px;font-size:12px;color:var(--ink);margin-top:8px;}
 
 /* ---------- receiver ---------- */
 #viewerView{position:absolute;inset:0;pointer-events:none;}
@@ -277,9 +281,14 @@ textarea.inp{min-height:110px;resize:vertical;line-height:1.7;}
           <button class="btn-black" id="btnGenLink">生成分享链接</button>
           <button class="btn-ghost" id="btnCopyLink">复制链接</button>
           <button class="btn-ghost" id="btnShowQR">二维码</button>
+          <button class="btn-ghost" id="btnShortLink" title="保存到仓库并生成最短链接">永久短链</button>
           <button class="btn-ghost" id="btnOpenNew">新标签预览</button>
         </div>
-        <div class="link-box hidden" id="linkBox"><input id="shareLink" readonly><button class="btn-ghost" id="btnCopy2">复制</button></div>
+        <div class="link-box hidden" id="linkBox">
+          <canvas id="miniQR" width="56" height="56" title="点击放大二维码"></canvas>
+          <input id="shareLink" readonly><button class="btn-ghost" id="btnCopy2">复制</button>
+        </div>
+        <p class="qr-tip" id="linkTip"></p>
       </div>
     </section>
 

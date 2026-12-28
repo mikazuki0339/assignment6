@@ -115,8 +115,14 @@ try {
 
   const url = await c.eval(`document.getElementById('btnGenLink').click(); document.getElementById('shareLink').value`);
   console.log('share url length', url?.length, 'starts', url?.slice(0, 60));
-  const qrOk = await c.eval(`(()=>{document.getElementById('btnShowQR').click(); return !!document.querySelector('.modal img');})()`);
-  console.log('QR generated', qrOk);
+  const qrOk = await c.eval(`(()=>{document.getElementById('btnShowQR').click();
+    const cv=document.querySelector('.modal #qrCanvas');
+    const mini=document.getElementById('miniQR');
+    const px=mini.getContext('2d').getImageData(0,0,mini.width,mini.height).data;
+    let dark=0; for(let i=0;i<px.length;i+=4) if(px[i]<80) dark++;
+    return {modal:!!cv, size:cv?.width, miniDark:dark};})()`);
+  console.log('QR generated', JSON.stringify(qrOk));
+  await c.shot('e2e_qr.png');
   await c.eval(`document.querySelector('[data-close]')?.click()`);
 
   await c.send('Page.navigate', { url });
@@ -147,6 +153,16 @@ try {
   await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
   await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/index.html' });
   await sleep(5200);
+  // Short-link check (?card=demo2027)
+  await c.eval(`window.__marker='old'`);
+  await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/index.html?card=demo2027' });
+  let shortState = null;
+  for (let t = 0; t < 14; t++) {
+    await sleep(600);
+    shortState = await c.eval(`({mode:window.__pixel2027?.mode, to:window.__pixel2027?.state.text.to, from:window.__pixel2027?.state.text.from})`);
+    if (shortState.mode === 'viewer') break;
+  }
+  console.log('short link', JSON.stringify(shortState));
   console.log('mobile stickers', JSON.stringify(await c.eval(`({loaded:window.__pixel2027.loadedStickers(), ready:window.__pixel2027.imgReadySize?.(), mode:window.__pixel2027.mode})`)),
     'imgTest', await c.eval(`new Promise(res=>{const i=new Image();i.onload=()=>res('loaded '+i.naturalWidth);i.onerror=()=>res('error');i.src='./assets/stickers/sheep_01.png';setTimeout(()=>res('timeout'),2000)})`));
   await c.shot('e2e_mobile_home.png');

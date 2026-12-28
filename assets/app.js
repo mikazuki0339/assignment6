@@ -509,15 +509,41 @@ function renderPack() {
     `<button class="swatch ${(state.ribbonColor || THEMES[state.theme].ribbon) === s.color ? 'active' : ''}" data-ribbon="${s.color}" style="background:${s.color}" title="${s.name}"></button>`).join('');
   $('linkBox').classList.add('hidden');
 }
+const REPO = 'mikazuki0339/assignment6';
+const baseUrl = () => location.href.split(/[?#]/)[0];
+
+function makeQRCanvas(url, targetPx = 360) {
+  const qr = qrcode(0, 'L');
+  qr.addData(url); qr.make();
+  const count = qr.getModuleCount();
+  const px = Math.max(2, Math.ceil(targetPx / count));
+  const margin = px * 4;
+  const cv = document.createElement('canvas');
+  cv.width = count * px + margin * 2; cv.height = cv.width;
+  const x = cv.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+  x.fillStyle = '#1c1b19';
+  for (let r = 0; r < count; r++) for (let col = 0; col < count; col++)
+    if (qr.isDark(r, col)) x.fillRect(margin + col * px, margin + r * px, px, px);
+  return cv;
+}
+function drawMiniQR(url) {
+  const cv = makeQRCanvas(url, 80);
+  const mini = $('miniQR');
+  mini.width = cv.width; mini.height = cv.height;
+  mini.getContext('2d').drawImage(cv, 0, 0);
+}
 function generateLink() {
   const encoded = encodeConfig(state);
-  const base = location.href.split('#')[0];
+  const base = baseUrl();
   shareUrl = `${base}#c=${encoded}`;
   selfHash = `#c=${encoded}`;
-  history.replaceState(null, '', selfHash);
+  history.replaceState(null, '', base + selfHash);
   $('shareLink').value = shareUrl;
   $('linkBox').classList.remove('hidden');
-  toast('分享链接已生成，可在新标签打开');
+  $('linkTip').textContent = `自包含链接（${shareUrl.length} 字符），无需登录即可分享；想要更短的永久链接可点「永久短链」。`;
+  try { drawMiniQR(shareUrl); } catch { /* ignore */ }
+  toast('分享链接与二维码已生成');
   return shareUrl;
 }
 async function copyText(txt) {
@@ -536,22 +562,66 @@ function showModal(html) {
 function showQR() {
   if (!shareUrl) generateLink();
   try {
-    const qr = qrcode(0, 'M');
-    qr.addData(shareUrl); qr.make();
-    const size = qr.getModuleCount();
-    const scale = Math.max(3, Math.floor(220 / size));
-    const cv = document.createElement('canvas');
-    const px = scale, margin = scale * 2;
-    cv.width = size * px + margin * 2; cv.height = cv.width;
-    const x = cv.getContext('2d');
-    x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
-    x.fillStyle = '#1c1b19';
-    for (let r = 0; r < size; r++) for (let col = 0; col < size; col++)
-      if (qr.isDark(r, col)) x.fillRect(margin + col * px, margin + r * px, px, px);
-    const data = cv.toDataURL('image/png');
-    showModal(`<h3>扫码拆开礼盒</h3><img src="${data}" alt="二维码" style="width:220px;height:220px;image-rendering:pixelated;border:1px solid #e6e4de;border-radius:10px">
-      <p class="sub">手机扫码即可打开接收者观看页</p><button class="btn-ghost" data-close>关闭</button>`);
-  } catch { toast('二维码生成失败，请直接复制链接'); }
+    const cv = makeQRCanvas(shareUrl, 360);
+    showModal(`<h3>扫码拆开礼盒</h3>
+      <canvas id="qrCanvas"></canvas>
+      <p class="sub">手机扫码即可打开观看页 · 链接共 ${shareUrl.length} 字符</p>
+      <div class="qr-actions"><button class="btn-ghost" id="btnDlQR">下载二维码</button>
+      <button class="btn-ghost" id="btnQRCopy">复制链接</button>
+      <button class="btn-ghost" data-close>关闭</button></div>`);
+    const target = $('qrCanvas');
+    target.width = cv.width; target.height = cv.height;
+    target.getContext('2d').drawImage(cv, 0, 0);
+    $('btnDlQR').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = cv.toDataURL('image/png'); a.download = 'pixel2027-qr.png'; a.click();
+    });
+    $('btnQRCopy').addEventListener('click', () => copyText(shareUrl));
+  } catch { toast('二维码生成失败：内容过长，请精简文字或涂鸦'); }
+}
+function getShortLinkToken() {
+  const cached = sessionStorage.getItem('gh_shortlink_pat');
+  if (cached) return Promise.resolve(cached);
+  return new Promise(resolve => {
+    showModal(`<h3>生成永久短链</h3>
+      <p>把贺卡保存到 <b>${REPO}</b> 的 <b>cards/</b> 目录，获得约 60 字符的永久链接与更易扫描的二维码。</p>
+      <p>需要一个具备 <b>repo</b>（或 Fine-grained Contents 读写）权限的 GitHub Token；仅保存在本次浏览器会话，不会写入链接或代码。</p>
+      <input class="token-input" id="ghToken" type="password" placeholder="粘贴 GitHub Token（ghp_ / github_pat_）" autocomplete="off">
+      <div class="qr-actions"><button class="btn-black" id="btnSaveToken">生成短链</button><button class="btn-ghost" data-close>取消</button></div>`);
+    $('btnSaveToken').addEventListener('click', () => {
+      const v = ($('ghToken').value || '').trim();
+      if (!v) { toast('请先粘贴 GitHub Token'); return; }
+      sessionStorage.setItem('gh_shortlink_pat', v);
+      $('modalRoot').innerHTML = '';
+      resolve(v);
+    });
+  });
+}
+async function makeShortLink() {
+  const token = await getShortLinkToken();
+  if (!token) return;
+  const id = Math.random().toString(36).slice(2, 10);
+  const payload = JSON.stringify({ v: 2, c: encodeConfig(state), date: state.date });
+  $('btnShortLink').disabled = true;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${REPO}/contents/cards/${id}.json`, {
+      method: 'PUT',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: `Add greeting card ${id}`, content: btoa(payload), branch: 'main' })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    shareUrl = `${baseUrl()}?card=${id}`;
+    selfHash = null;
+    history.replaceState(null, '', `?card=${id}`);
+    $('shareLink').value = shareUrl;
+    $('linkBox').classList.remove('hidden');
+    $('linkTip').textContent = `永久短链已保存到仓库（${shareUrl.length} 字符）；GitHub Pages 约 1 分钟内生效，之后任何人可随时通过链接或二维码拆开贺卡。`;
+    try { drawMiniQR(shareUrl); } catch { /* ignore */ }
+    toast('永久短链已生成，可扫码分享');
+  } catch (e) {
+    sessionStorage.removeItem('gh_shortlink_pat');
+    toast('短链生成失败：' + (e.message || '请检查 Token 权限') + '，已保留自包含链接');
+  } finally { $('btnShortLink').disabled = false; }
 }
 
 /* ---------- buttons ---------- */
@@ -589,6 +659,8 @@ $('btnGenLink').addEventListener('click', generateLink);
 $('btnCopyLink').addEventListener('click', () => copyText(shareUrl || generateLink()));
 $('btnCopy2').addEventListener('click', () => copyText(shareUrl));
 $('btnShowQR').addEventListener('click', showQR);
+$('btnShortLink').addEventListener('click', makeShortLink);
+$('miniQR').addEventListener('click', showQR);
 $('btnOpenNew').addEventListener('click', () => window.open(shareUrl || generateLink(), '_blank'));
 
 $('btnMusicToggle').addEventListener('click', () => {
@@ -611,25 +683,47 @@ $('btnGiftBack').addEventListener('click', giftBack);
 $('btnViewerMake').addEventListener('click', () => { state = createDefaultState(); openEditor(false); });
 $('btnMakeOwn').addEventListener('click', () => { state = createDefaultState(); openEditor(false); });
 
-/* ---------- hash routing ---------- */
-function route() {
-  if (location.hash === selfHash) return;
-  selfHash = null;
-  const cfg = decodeConfig(location.hash);
-  if (cfg) {
-    state = cfg;
-    receivedFrom = state.text.anonymous || !state.text.from ? '神秘朋友' : state.text.from;
-    audio.setVolume(state.music.volume); audio.setMuted(state.music.muted);
-    audio.loadBgm();
-    fireworkIndex = 0;
-    $('revealHint').classList.remove('hidden');
-    $('fireworkHint').classList.add('hidden');
-    setMode('viewer');
-  } else if (mode === 'viewer') {
-    setMode('home');
+/* ---------- hash / short-link routing ---------- */
+function enterViewer(cfg) {
+  state = cfg;
+  receivedFrom = state.text.anonymous || !state.text.from ? '神秘朋友' : state.text.from;
+  audio.setVolume(state.music.volume); audio.setMuted(state.music.muted);
+  audio.loadBgm();
+  fireworkIndex = 0;
+  $('revealHint').classList.remove('hidden');
+  $('fireworkHint').classList.add('hidden');
+  setMode('viewer');
+}
+async function loadCardById(id) {
+  for (let i = 0; i < 4; i++) {
+    try {
+      const res = await fetch(`./cards/${encodeURIComponent(id)}.json`, { cache: 'no-cache' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const cfg = decodeConfig('#c=' + (data.c || ''));
+      if (cfg) return cfg;
+    } catch { /* retry */ }
+    if (i < 3) await new Promise(r => setTimeout(r, 300 * (i + 1)));
   }
+  return null;
+}
+async function route() {
+  if (selfHash && location.hash === selfHash) return;
+  selfHash = null;
+  const qCard = new URLSearchParams(location.search).get('card');
+  const hashCard = /^#s=([A-Za-z0-9_-]{4,20})$/.exec(location.hash || '');
+  const cardId = qCard || (hashCard && hashCard[1]);
+  if (cardId && /^[A-Za-z0-9_-]{4,20}$/.test(cardId)) {
+    const cfg = await loadCardById(cardId);
+    if (cfg) { enterViewer(cfg); return; }
+    toast('短链贺卡暂不可用，请稍后重试或联系送卡人');
+  }
+  const cfg = decodeConfig(location.hash);
+  if (cfg) enterViewer(cfg);
+  else if (!cardId && mode === 'viewer') setMode('home');
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('popstate', route);
 window.addEventListener('resize', () => {
   const wrap = $('stageWrap'), desk = window.innerWidth > 900;
   wrap.style.right = (mode === 'editor' && desk) ? '348px' : '0px';
@@ -639,7 +733,8 @@ window.addEventListener('resize', () => {
 
 window.__pixel2027 = {
   get state() { return state; }, get mode() { return mode; }, stage, audio,
-  launchFirework, getFireworkIndex: () => fireworkIndex, encodeConfig,
+  launchFirework, getFireworkIndex: () => fireworkIndex, encodeConfig, decodeConfig,
+  makeQRCanvas, getShareUrl: () => shareUrl, route, loadCardById,
   loadedStickers: () => [...imgReady.values()].filter(Boolean).length,
   imgReadySize: () => imgReady.size
 };
