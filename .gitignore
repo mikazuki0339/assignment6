@@ -1,6 +1,6 @@
 .workbuddy/
 tools/.edge-profile/
 tools/e2e_*.png
-tools/*.miora
+*.miora
 *.log
 .DS_Store
