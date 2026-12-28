@@ -74,7 +74,7 @@ try {
   await c.send('Page.enable'); await c.send('Runtime.enable'); await c.send('Log.enable');
   await c.send('Network.enable'); await c.send('Network.setCacheDisabled', { cacheDisabled: true });
   await c.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 820, deviceScaleFactor: 1, mobile: false });
-  await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/index.html' });
+  await c.send('Page.navigate', { url: `${process.env.BASE || 'http://127.0.0.1:8765'}/index.html` });
   await sleep(2600);
   await c.shot('e2e_home.png');
 
@@ -151,11 +151,11 @@ try {
 
   // Mobile portrait check
   await c.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
-  await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/index.html' });
+  await c.send('Page.navigate', { url: `${process.env.BASE || 'http://127.0.0.1:8765'}/index.html` });
   await sleep(5200);
   // Short-link check (?card=demo2027)
   await c.eval(`window.__marker='old'`);
-  await c.send('Page.navigate', { url: 'http://127.0.0.1:8765/index.html?card=demo2027' });
+  await c.send('Page.navigate', { url: `${process.env.BASE || 'http://127.0.0.1:8765'}/index.html?card=demo2027` });
   let shortState = null;
   for (let t = 0; t < 14; t++) {
     await sleep(600);
