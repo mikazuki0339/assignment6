@@ -103,6 +103,10 @@ try {
     const arr=window.__pixel2027.state.surfaces.cover.stickers;
     return {rots:arr.map(s=>s.rot), label:r.parentElement.querySelector('.val').textContent};})()`));
   await c.eval(`document.querySelector('[data-prop="rot"]').value='0'; document.querySelector('[data-prop="rot"]').dispatchEvent(new Event('input',{bubbles:true}))`);
+  for (let i = 0; i < 20; i++) {
+    if (await c.eval(`window.__pixel2027.loadedStickers() >= 31`)) break;
+    await sleep(400);
+  }
   const rotArc = await c.eval(`(()=>{
     const a=window.__pixel2027, s=a.stage, st=a.state.surfaces.cover.stickers[1];
     const rect=s.card.renderers.cover.stickerRect(st, a.state);
