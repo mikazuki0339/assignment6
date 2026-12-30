@@ -384,6 +384,20 @@ export class Stage {
   canvasCoord(hit) {
     return { x: clamp(hit.uv.x, 0, 1) * CW, y: clamp(1 - hit.uv.y, 0, 1) * CH, u: hit.uv.x, v: hit.uv.y };
   }
+  /* Project a pointer onto the card's plane, even outside the mesh: keeps 360° rotation smooth. */
+  planeCoord(e, surface) {
+    const mesh = surface === 'right' ? this.card.rightMesh : this.card.leftMesh;
+    this.setNDC(e);
+    this.raycaster.setFromCamera(this.ndc, this.camera);
+    const normal = new THREE.Vector3(0, 0, 1).transformDirection(mesh.matrixWorld);
+    const origin = mesh.getWorldPosition(new THREE.Vector3());
+    const plane = new THREE.Plane().setFromNormalAndCoplanarPoint(normal, origin);
+    const hit = new THREE.Vector3();
+    if (!this.raycaster.ray.intersectPlane(plane, hit)) return null;
+    const local = mesh.worldToLocal(hit);
+    const u = surface === 'cover' ? 0.5 - local.x / PW : local.x / PW + 0.5;
+    return this.canvasCoord({ uv: { x: u, y: local.y / PH + 0.5 } });
+  }
   debugPick(clientX, clientY) {
     this.setNDC({ clientX, clientY });
     const h = this.hits()[0];
@@ -459,7 +473,13 @@ export class Stage {
         const rr = this.card.renderers[surf];
         const hit = rr.hitTest(pt.x, pt.y, this.state, { selectedId: surf === this.activePage ? this.selectedId : null });
         if (hit.type !== 'none') {
-          this.drag = { type: 'sticker-' + hit.type, start, surface: surf, sticker: hit.sticker, pt };
+          const drag = { type: 'sticker-' + (hit.type === 'rot' ? 'rotate' : hit.type),
+            start, surface: surf, sticker: hit.sticker, pt };
+          if (hit.type === 'rot') {
+            drag.center = { x: hit.sticker.x * CW, y: hit.sticker.y * CH };
+            drag.lastAngle = Math.atan2(pt.y - drag.center.y, pt.x - drag.center.x);
+          }
+          this.drag = drag;
           this.cb.onEdit?.({ type: 'select', surface: surf, id: hit.sticker.id });
           return;
         }
@@ -493,13 +513,18 @@ export class Stage {
           this.cb.onEdit?.({ type: d.type === 'doodle' ? 'doodle-move' : 'erase-at', surface: d.surface, pt, style: this.doodleStyle });
         }
       } else if (d.type === 'sticker-sticker' || d.type === 'sticker-scale' || d.type === 'sticker-rotate') {
-        this.setNDC(e);
-        const hits = this.hits();
-        const h = hits.find(x => x.object.userData.cardPart && this.surfaceOf(x) === d.surface);
-        if (h) {
-          const pt = this.canvasCoord(h);
-          this.cb.onEdit?.({ type: d.type, surface: d.surface, id: d.sticker.id, pt, startPt: d.pt, startSt: { ...d.sticker } });
+        const pt = this.planeCoord(e, d.surface);
+        if (!pt) return;
+        let rotDelta;
+        if (d.type === 'sticker-rotate') {
+          const ang = Math.atan2(pt.y - d.center.y, pt.x - d.center.x);
+          rotDelta = (ang - d.lastAngle) * 180 / Math.PI;
+          while (rotDelta > 180) rotDelta -= 360;
+          while (rotDelta < -180) rotDelta += 360;
+          d.lastAngle = ang;
         }
+        this.cb.onEdit?.({ type: d.type, surface: d.surface, id: d.sticker.id, pt,
+          startPt: d.pt, startSt: { ...d.sticker }, rotDelta });
       }
     });
 

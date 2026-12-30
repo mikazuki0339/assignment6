@@ -249,7 +249,7 @@ function decodeCompact(payload) {
   raw.text.size = (ts & 0x0f) + 11;
   raw.text.align = ['left', 'center', 'right'][ts >> 4] || 'left';
   const eg = r.u8();
-  raw.eggs = { barrel: !(eg & 1), clickFirework: !(eg & 2), stickerInteract: !(eg & 4) };
+  raw.eggs = { barrel: !!(eg & 1), clickFirework: !!(eg & 2), stickerInteract: !!(eg & 4) };
   raw.music = { volume: dq8(r.u8(), 0, 1), muted: !!(eg & 8) };
   const opt = r.u8();
   if (opt & 1) raw.boxColor = r.hex();

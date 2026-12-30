@@ -270,9 +270,15 @@ function handleEdit(e) {
       const d1 = Math.hypot(e.pt.x - cx, e.pt.y - cy);
       item.scale = clamp(e.startSt.scale * (d1 / d0), 0.25, 2.6);
     } else if (e.type === 'sticker-rotate') {
-      const a0 = Math.atan2(e.startPt.y - cy, e.startPt.x - cx);
-      const a1 = Math.atan2(e.pt.y - cy, e.pt.x - cx);
-      item.rot = clamp(e.startSt.rot + (a1 - a0) * 180 / Math.PI, -360, 360);
+      let delta = e.rotDelta;
+      if (delta === undefined) {
+        const a0 = Math.atan2(e.startPt.y - cy, e.startPt.x - cx);
+        const a1 = Math.atan2(e.pt.y - cy, e.pt.x - cx);
+        delta = (a1 - a0) * 180 / Math.PI;
+      }
+      let r = item.rot + delta;
+      r = ((r + 180) % 360 + 360) % 360 - 180;
+      item.rot = Math.round(r * 10) / 10;
     }
     refresh();
     if (activeTab === 'sticker') renderPanel();
@@ -323,7 +329,7 @@ function renderPanel() {
         <div class="slider-row"><label>缩放</label><input type="range" min="25" max="260" value="${Math.round(sel.scale * 100)}" data-prop="scale"><span class="val">${Math.round(sel.scale * 100)}%</span></div>
         <div class="slider-row"><label>旋转</label><input type="range" min="-180" max="180" value="${Math.round(sel.rot)}" data-prop="rot"><span class="val">${Math.round(sel.rot)}°</span></div>
         <div class="slider-row"><label>透明</label><input type="range" min="10" max="100" value="${Math.round(sel.opacity * 100)}" data-prop="opacity"><span class="val">${Math.round(sel.opacity * 100)}%</span></div>
-      </div><p class="sub">拖动贴纸移动 · 拖右下角缩放 · 拖顶部圆点旋转</p>`;
+      </div><p class="sub">拖动贴纸移动 · 拖右下角缩放 · 拖顶部圆点 360° 旋转</p>`;
     } else html += `<p class="sub">点击上方贴纸添加到当前页；在卡面上点击贴纸可选中并编辑。</p>`;
   } else if (activeTab === 'text') {
     const t = state.text;
@@ -348,12 +354,6 @@ function renderPanel() {
       <div class="field"><label>笔刷粗细</label><div class="slider-row"><input type="range" min="2" max="16" value="${doodle.size}" data-brush="size"><span class="val">${doodle.size}px</span></div></div>
       <div class="chips"><button class="chip" data-dact="undo">撤销笔画</button><button class="chip" data-dact="clear">清空本页涂鸦</button></div>
       <p class="sub" style="margin-top:12px">切换到像素笔刷后，直接在卡面拖动绘制；橡皮擦只擦除涂鸦，不影响贴纸与文字。</p>`;
-  } else if (activeTab === 'music') {
-    html = `<div class="sec-title"><span>背景音乐</span><span>固定 BGM</span></div>
-      <div class="chips" style="margin-bottom:16px"><button class="chip ${audio.playing ? 'active' : ''}" data-mact="toggle">${audio.playing ? '暂停播放' : '试听播放'}</button>
-      <button class="chip ${audio.muted ? 'active' : ''}" data-mact="mute">${audio.muted ? '取消静音' : '静音'}</button></div>
-      <div class="field"><label>音量</label><div class="slider-row"><input type="range" min="0" max="100" value="${Math.round(state.music.volume * 100)}" data-music="volume"><span class="val">${Math.round(state.music.volume * 100)}%</span></div></div>
-      <p class="sub">优先加载 assets/music/bgm.mp3；缺失时自动使用 Web Audio 柔和占位音。首次点击后解锁播放，停止时淡出。</p>`;
   } else {
     html = `<div class="sec-title"><span>彩蛋开关</span></div>
       <div class="toggle-row"><span>角落 3D 像素烟花桶</span><button class="switch ${state.eggs.barrel ? 'on' : ''}" data-egg="barrel"></button></div>
@@ -410,8 +410,6 @@ $('panelBody').addEventListener('click', e => {
   else if (d.draw) { doodle.color = d.draw; stage.setDoodleStyle(doodle); renderPanel(); }
   else if (d.dact === 'undo') doUndo();
   else if (d.dact === 'clear') { pushUndo(); state.surfaces[activePage].doodles = []; refresh(); toast('已清空本页涂鸦'); }
-  else if (d.mact === 'toggle') { audio.toggle(); renderPanel(); }
-  else if (d.mact === 'mute') { audio.setMuted(!audio.muted); state.music.muted = audio.muted; saveDraft(); renderPanel(); }
   else if (d.egg) { pushUndo(); state.eggs[d.egg] = !state.eggs[d.egg]; refresh(); renderPanel(); }
   else if (d.eggtest) launchFirework();
 });
@@ -429,19 +427,19 @@ $('panelBody').addEventListener('input', e => {
     refresh();
   } else if (d.prop) {
     const s = findSticker(activePage, selectedId); if (!s) return;
-    const v = Number(el.value) / 100;
-    if (d.prop === 'scale') s.scale = v;
-    else if (d.prop === 'opacity') s.opacity = v;
-    else if (d.prop === 'rot') s.rot = v;
-    el.parentElement.querySelector('.val').textContent = d.prop === 'rot' ? Math.round(s.rot) + '°' : Math.round(v * 100) + '%';
+    if (d.prop === 'rot') {
+      s.rot = Number(el.value);
+      el.parentElement.querySelector('.val').textContent = Math.round(s.rot) + '°';
+    } else {
+      const v = Number(el.value) / 100;
+      if (d.prop === 'scale') s.scale = v;
+      else if (d.prop === 'opacity') s.opacity = v;
+      el.parentElement.querySelector('.val').textContent = Math.round(v * 100) + '%';
+    }
     refresh();
   } else if (d.brush === 'size') {
     doodle.size = Number(el.value); stage.setDoodleStyle(doodle);
     el.parentElement.querySelector('.val').textContent = doodle.size + 'px';
-  } else if (d.music === 'volume') {
-    state.music.volume = Number(el.value) / 100;
-    audio.setVolume(state.music.volume); saveDraft();
-    el.parentElement.querySelector('.val').textContent = el.value + '%';
   }
 });
 function bodySyncText(field, value) {
@@ -686,6 +684,7 @@ $('btnMakeOwn').addEventListener('click', () => { state = createDefaultState(); 
 /* ---------- hash / short-link routing ---------- */
 function enterViewer(cfg) {
   state = cfg;
+  stage.setState(state, { activeSurface: 'cover', selectedId: null });
   receivedFrom = state.text.anonymous || !state.text.from ? '神秘朋友' : state.text.from;
   audio.setVolume(state.music.volume); audio.setMuted(state.music.muted);
   audio.loadBgm();

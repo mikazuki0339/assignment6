@@ -96,6 +96,31 @@ try {
   await sleep(300);
   const after = await c.eval(`JSON.stringify(window.__pixel2027.state.surfaces.cover.stickers.map(s=>[s.key,s.x.toFixed(2),s.y.toFixed(2)]))`);
   console.log('sticker drag', before !== after, before, '->', after);
+  console.log('music tab removed', await c.eval(`!document.querySelector('[data-tab="music"]') && document.querySelectorAll('.tab').length === 5`));
+  console.log('rot slider', await c.eval(`(()=>{
+    document.querySelector('[data-tab="sticker"]').click();
+    const r=document.querySelector('[data-prop="rot"]'); r.value='180'; r.dispatchEvent(new Event('input',{bubbles:true}));
+    const arr=window.__pixel2027.state.surfaces.cover.stickers;
+    return {rots:arr.map(s=>s.rot), label:r.parentElement.querySelector('.val').textContent};})()`));
+  await c.eval(`document.querySelector('[data-prop="rot"]').value='0'; document.querySelector('[data-prop="rot"]').dispatchEvent(new Event('input',{bubbles:true}))`);
+  const rotArc = await c.eval(`(()=>{
+    const a=window.__pixel2027, s=a.stage, st=a.state.surfaces.cover.stickers[1];
+    const rect=s.card.renderers.cover.stickerRect(st, a.state);
+    const mesh=s.card.leftMesh, V=s.camera.position.constructor;
+    const cr=s.canvas.getBoundingClientRect();
+    const toScreen=(px,py)=>{ const p=new V(-(px/512-0.5)*2.2,(0.5-py/675)*2.9,-0.02); mesh.localToWorld(p); p.project(s.camera); return [cr.left+(p.x+1)*cr.width/2, cr.top+(1-p.y)*cr.height/2]; };
+    const cx=st.x*512, cy=st.y*675, off=rect.h/2+40;
+    return {handle:toScreen(cx,cy-off), pts:Array.from({length:9},(_,i)=>toScreen(cx+Math.cos(-Math.PI/2+i*Math.PI/8)*off, cy+Math.sin(-Math.PI/2+i*Math.PI/8)*off))};
+  })()`);
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rotArc.pts[0][0], y: rotArc.pts[0][1] });
+  await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: rotArc.pts[0][0], y: rotArc.pts[0][1], button: 'left', buttons: 1, clickCount: 1 });
+  for (let i = 1; i < rotArc.pts.length; i++) {
+    await c.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rotArc.pts[i][0], y: rotArc.pts[i][1], button: 'left', buttons: 1 });
+    await sleep(30);
+  }
+  await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: rotArc.pts[8][0], y: rotArc.pts[8][1], button: 'left', buttons: 0, clickCount: 1 });
+  await sleep(200);
+  console.log('rotate handle drag', await c.eval(`window.__pixel2027.state.surfaces.cover.stickers.map(s=>Math.round(s.rot))`));
 
   await c.eval(`document.querySelector('[data-tab="text"]').click()`);
   await sleep(200);
@@ -115,6 +140,7 @@ try {
 
   const url = await c.eval(`document.getElementById('btnGenLink').click(); document.getElementById('shareLink').value`);
   console.log('share url length', url?.length, 'starts', url?.slice(0, 60));
+  console.log('roundtrip eggs', JSON.stringify(await c.eval(`(()=>{const a=window.__pixel2027; const d=a.decodeConfig('#c='+a.encodeConfig(a.state)); return {app:a.state.eggs, decoded:d.eggs};})()`)));
   const qrOk = await c.eval(`(()=>{document.getElementById('btnShowQR').click();
     const cv=document.querySelector('.modal #qrCanvas');
     const mini=document.getElementById('miniQR');
@@ -163,6 +189,12 @@ try {
     if (shortState.mode === 'viewer') break;
   }
   console.log('short link', JSON.stringify(shortState));
+  console.log('viewer eggs/barrel', JSON.stringify(await c.eval(`(()=>{const a=window.__pixel2027,s=a?.stage;
+    return {eggs:a?.state.eggs, stageEggs:s?.state?.eggs, barrelVisible:s?.barrel.visible};})()`)));
+  await c.eval(`window.__pixel2027 && window.__pixel2027.stage.cb.onBoxOpen()`);
+  await sleep(2200);
+  console.log('viewer fireworks', JSON.stringify(await c.eval(`(()=>{const a=window.__pixel2027,s=a.stage;
+    return {barrelVisible:s.barrel.visible, hintHidden:document.getElementById('fireworkHint').classList.contains('hidden')};})()`)));
   console.log('mobile stickers', JSON.stringify(await c.eval(`({loaded:window.__pixel2027.loadedStickers(), ready:window.__pixel2027.imgReadySize?.(), mode:window.__pixel2027.mode})`)),
     'imgTest', await c.eval(`new Promise(res=>{const i=new Image();i.onload=()=>res('loaded '+i.naturalWidth);i.onerror=()=>res('error');i.src='./assets/stickers/sheep_01.png';setTimeout(()=>res('timeout'),2000)})`));
   await c.shot('e2e_mobile_home.png');
